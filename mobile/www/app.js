@@ -30,19 +30,6 @@ function update() {
   renderChain();
 }
 
-function slider(target, key, label, min, max) {
-  const text = () => `${label}: ${target[key] > 0 ? "+" : ""}${target[key]} dB`;
-  const caption = el("span", { textContent: text() });
-  const input = el("input", { type: "range", min, max, step: 0.5 });
-  input.value = target[key];
-  input.addEventListener("input", () => {
-    target[key] = Number(input.value);
-    caption.textContent = text();
-    changed();
-  });
-  return el("label", {}, caption, input);
-}
-
 function iconButton(text, label, disabled, onClick) {
   const b = el("button", { type: "button", textContent: text, disabled });
   b.setAttribute("aria-label", label);
@@ -59,12 +46,47 @@ function itemHeader(list, i, title) {
     iconButton("✕", `Remover ${title}`, false, () => { list.splice(i, 1); update(); }));
 }
 
+function knob(target, key, label, min = -24, max = 24) {
+  return makeKnob(label, target[key], (v) => { target[key] = v; changed(); }, { min, max });
+}
+
+// Pedal, cabeçote, combo ou gabinete, conforme o que o arquivo diz ser.
 function stageItem(list, i) {
   const s = list[i];
-  return el("li", { className: `stage ${s.type}` },
-    itemHeader(list, i, s.fileName.replace(/\.(nam|wav)$/i, "")),
-    slider(s, "input_gain_db", "Entrada", -24, 24),
-    slider(s, "output_gain_db", "Saída", -24, 24));
+  const title = (s.info && s.info.title) || s.fileName.replace(/\.(nam|wav)$/i, "");
+  const [form, formLabel] = stageForm(s);
+  const li = $("#pedal-tpl").content.firstElementChild.cloneNode(true);
+  const part = (sel) => li.querySelector(sel);
+  li.dataset.form = form;
+  li.classList.toggle("bypassed", !s.enabled);
+  if (form === "head" || form === "combo") {
+    const amp = ampStyle(s);
+    if (amp) li.dataset.amp = amp;
+    if (amp === "crunch" && ampSilver(s)) li.dataset.silver = "";
+  }
+  if (form === "pedal") {
+    const [color, lightInk] = enamelFor(s.fileName);
+    li.style.setProperty("--enamel", color);
+    li.classList.toggle("light-ink", lightInk);
+  }
+  part(".kind").textContent = formLabel;
+  part(".pedal-name").textContent = title;
+  part(".pedal-meta").textContent = describeStage(s);
+  part(".knobs").append(knob(s, "input_gain_db", "Entrada"), knob(s, "output_gain_db", "Saída"));
+  const foot = part(".footswitch");
+  foot.setAttribute("aria-pressed", String(s.enabled));
+  foot.setAttribute("aria-label", `Ligar ou desligar ${title}`);
+  foot.addEventListener("click", () => { s.enabled = !s.enabled; update(); });
+  part(".remove").setAttribute("aria-label", `Remover ${title}`);
+  part(".remove").addEventListener("click", () => { list.splice(i, 1); update(); });
+  for (const [sel, dir, label] of [[".move-up", -1, "Subir"], [".move-down", 1, "Descer"]]) {
+    const b = part(sel);
+    const j = i + dir;
+    b.setAttribute("aria-label", `${label} ${title}`);
+    b.style.visibility = j < 0 || j >= list.length ? "hidden" : "";
+    b.addEventListener("click", () => { list.splice(j, 0, ...list.splice(i, 1)); update(); });
+  }
+  return li;
 }
 
 function toggle(target, key, label, inverted = false) {
@@ -92,10 +114,11 @@ function branchBox(split, k) {
   }
   return el("div", { className: `branch${b.enabled ? "" : " muted"}` },
     head,
-    slider(b, "level_db", "Volume na mistura", -24, 12),
-    el("div", { className: "switches" },
-      toggle(b, "enabled", "Mudo", true),
-      toggle(b, "invert", "Inverter fase")),
+    el("div", { className: "mixer" },
+      knob(b, "level_db", "Mistura", -24, 12),
+      el("div", { className: "switches" },
+        toggle(b, "enabled", "Mudo", true),
+        toggle(b, "invert", "Inverter fase"))),
     list,
     addButtons(b.stages));
 }
@@ -159,7 +182,8 @@ async function addFiles(input, type, list) {
       break;
     }
     const data = new Uint8Array(await file.arrayBuffer());
-    list.push({ type, fileName: file.name, data, input_gain_db: 0, output_gain_db: 0 });
+    const info = type === "nam" ? namInfo(data) : null;
+    list.push({ type, fileName: file.name, data, info, enabled: true, input_gain_db: 0, output_gain_db: 0 });
   }
   input.value = "";
   $("#chain-msg").textContent = problems.join(" ");
@@ -170,7 +194,19 @@ function chainProblem() {
   if (!allStages().length) return "Adicione pelo menos um pedal, amp ou gabinete.";
   const split = nodes.find((n) => n.type === "split");
   if (split && !split.branches.some((b) => b.enabled)) return "Todas as cadeias paralelas estão no mudo.";
+  const live = activeNodes().flatMap((n) =>
+    (n.type === "split" ? n.branches.filter((b) => b.enabled).flatMap((b) => b.stages) : [n]));
+  if (!live.length) return "Ligue pelo menos um pedal, amp ou gabinete.";
   return "";
+}
+
+// A cadeia sem os estágios desligados: é o que se ouve e o que vai para o treino.
+function activeNodes() {
+  const on = (list) => list.filter((s) => s.enabled);
+  return nodes.flatMap((n) => {
+    if (n.type !== "split") return n.enabled ? [n] : [];
+    return [{ ...n, branches: n.branches.map((b) => ({ ...b, stages: on(b.stages) })) }];
+  });
 }
 
 // ---------------------------------------------------------------- prévia
@@ -260,7 +296,7 @@ async function preview(withChain) {
         : "Tocando.";
       play(data.y);
     };
-    worker.postMessage({ input, nodes });
+    worker.postMessage({ input, nodes: activeNodes() });
   } catch (e) {
     msg.className = "msg";
     msg.textContent = `Falha na prévia: ${e.message}`;
@@ -296,7 +332,7 @@ async function savePackage() {
   try {
     const name = $("#name").value.trim() || "Minha cadeia";
     const filename = `${name.replace(/[\\/:*?"<>|]+/g, "_")}.chaincap`;
-    const blob = new Blob([ChainPackage.buildPackage(name, nodes)], { type: "application/octet-stream" });
+    const blob = new Blob([ChainPackage.buildPackage(name, activeNodes())], { type: "application/octet-stream" });
     if (NATIVE) {
       await shareNative(blob, filename);
       msg.textContent = `Pacote “${filename}” gerado. Confira se ele foi salvo em Arquivos ou no Drive.`;

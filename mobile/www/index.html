@@ -7,6 +7,7 @@
   <title>NAM Chain Capture</title>
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="gear.css">
 </head>
 <body>
   <header><h1>NAM Chain Capture</h1></header>
@@ -14,7 +15,7 @@
   <main>
     <section>
       <h2>Sua cadeia</h2>
-      <p class="hint">O sinal passa de cima para baixo.</p>
+      <p class="hint">O sinal passa de cima para baixo. Arraste os knobs para cima ou para baixo; o botão de baixo liga e desliga.</p>
       <ol id="chain" class="chain"></ol>
       <div id="add" class="add"></div>
       <p id="chain-msg" class="msg" role="alert"></p>
@@ -62,9 +63,35 @@
     </section>
   </main>
 
+  <template id="pedal-tpl">
+    <li class="pedal">
+      <div class="enclosure">
+        <div class="head-box">
+          <div class="pedal-top">
+            <span class="led" aria-hidden="true"></span>
+            <span class="kind"></span>
+            <button type="button" class="icon remove">×</button>
+          </div>
+          <div class="face">
+            <p class="pedal-name"></p>
+            <p class="pedal-meta"></p>
+            <div class="knobs"></div>
+          </div>
+          <div class="pedal-foot">
+            <button type="button" class="icon move-up">↑</button>
+            <button type="button" class="footswitch"></button>
+            <button type="button" class="icon move-down">↓</button>
+          </div>
+        </div>
+        <div class="cab-box"><div class="grille-area" aria-hidden="true"><span class="speaker"></span></div></div>
+      </div>
+    </li>
+  </template>
+
   <script src="kernel-wasm.js"></script>
   <script src="nam-engine.js"></script>
   <script src="package.js"></script>
+  <script src="gear.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

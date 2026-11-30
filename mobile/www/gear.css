@@ -1,0 +1,407 @@
+/* Artes dos estágios, as mesmas do app de computador.
+   Copiado de poc/app/static/style.css; os ajustes de celular ficam no fim. */
+:root { --lamp: #ff3b2a; --trained: #c7a6e0; }
+.pedal { display: flex; justify-content: center; }
+.pedal.bypassed .enclosure { filter: saturate(.2) brightness(.7); }
+.pedal button, .pedal .footswitch { min-height: 0; padding: 0; }
+.icon { display: grid; place-items: center; width: 40px; height: 40px; background: transparent; border: 0; color: inherit; font-size: 22px; line-height: 1; }
+
+/* ---------- partes comuns dos estágios ---------- */
+.enclosure { position: relative; display: flex; flex-direction: column; gap: 6px; cursor: grab; }
+.pedal-top { display: flex; align-items: center; gap: 6px; }
+.kind { flex: 1; font-size: 11.5px; font-weight: 600; opacity: .75; }
+.led { width: 9px; height: 9px; border-radius: 50%; background: #4a2a28; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); }
+.pedal:not(.bypassed) .led { background: var(--lamp); box-shadow: 0 0 7px var(--lamp); }
+.face { display: flex; flex-direction: column; gap: 4px; }
+.pedal-name { font-weight: 800; font-size: 15px; line-height: 1.15; overflow-wrap: anywhere; }
+.pedal-meta { font-size: 11.5px; opacity: .72; }
+.knobs { display: flex; justify-content: space-around; gap: 6px; }
+.knob-wrap { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.knob {
+  width: 46px; height: 46px; border-radius: 50%; position: relative; cursor: ns-resize; touch-action: none;
+  background: radial-gradient(circle at 40% 32%, #4b4f57, #16181b 70%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.knob::after {
+  content: ""; position: absolute; left: 50%; top: 4px; width: 3px; height: 13px; margin-left: -1.5px;
+  border-radius: 2px; background: #f2f2f2; transform-origin: 50% 19px; transform: rotate(var(--angle, 0deg));
+}
+.knob:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.knob-label { font-size: 11.5px; font-weight: 600; }
+.knob-value { font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: .8; }
+.ir-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+.ir-opts[hidden] { display: none; }
+.ir-opts .trunc-ms { width: 54px; padding: 2px 4px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, .35); background: #fff; color: #16181b; }
+.ir-opts .trunc-ms:disabled { color: #8e949b; }
+.check { display: inline-flex; align-items: center; gap: 4px; }
+.check input { margin: 0; }
+.pedal-foot { display: flex; align-items: center; justify-content: space-between; }
+.grille-area { display: none; }
+
+/* ================= PEDAL =================
+   formato compacto: corpo de metal esmaltado com as quinas de cima
+   chanfradas, painel preto com os knobs e o LED em cima, nome grande
+   alinhado à direita no meio e, embaixo, uma tampa-pedal larga com
+   borracha preta (clicar em qualquer ponto liga/desliga) */
+.pedal[data-form="pedal"] .enclosure {
+  --ink: #17181b;
+  --enamel-c: var(--enamel, #e3b23c);
+  width: 196px; min-height: 300px; padding: 8px 10px 20px; gap: 0; color: var(--ink);
+  isolation: isolate; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .45));
+}
+.pedal[data-form="pedal"].light-ink .enclosure { --ink: #f4f4f4; }
+/* corpo esmaltado com as quinas de cima chanfradas */
+.pedal[data-form="pedal"] .enclosure::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 6px 6px 10px 10px;
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
+  background: linear-gradient(175deg, color-mix(in srgb, var(--enamel-c) 85%, white), var(--enamel-c) 30%, color-mix(in srgb, var(--enamel-c) 85%, black));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -3px 0 rgba(0, 0, 0, .25);
+}
+/* conectores de entrada (esquerda) e saída (direita, pela sombra) */
+.pedal[data-form="pedal"] .enclosure::after {
+  content: ""; position: absolute; top: 46%; left: -8px; width: 8px; height: 24px; border-radius: 2px; z-index: -2;
+  background: #9ea3aa; box-shadow: 204px 0 0 #9ea3aa;
+}
+
+/* linha de cima: tipo | LED | remover */
+.pedal[data-form="pedal"] .pedal-top { display: grid; grid-template-columns: 1fr auto 1fr; padding: 0 2px 4px; }
+.pedal[data-form="pedal"] .kind { font-size: 10px; }
+.pedal[data-form="pedal"] .led { order: 0; grid-column: 2; grid-row: 1; }
+.pedal[data-form="pedal"] .remove { grid-column: 3; grid-row: 1; justify-self: end; width: 22px; height: 22px; font-size: 16px; }
+.pedal[data-form="pedal"] .kind { grid-column: 1; grid-row: 1; }
+
+.pedal[data-form="pedal"] .face { flex: 1; gap: 2px; }
+/* painel preto dos controles, de borda a borda */
+.pedal[data-form="pedal"] .knobs {
+  order: -1; margin: 0 -10px 10px; padding: 8px 10px 6px; justify-content: space-evenly;
+  background: linear-gradient(180deg, #202125, #121315); color: #eef0f2;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .08), 0 1px 0 rgba(0, 0, 0, .35);
+}
+.pedal[data-form="pedal"] .knob-wrap { gap: 3px; }
+.pedal[data-form="pedal"] .knob-label { order: -1; font-size: 11px; font-weight: 700; }
+.pedal[data-form="pedal"] .knob-value { font-size: 10px; opacity: .7; }
+.pedal[data-form="pedal"] .knob {
+  width: 40px; height: 40px;
+  background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--enamel-c) 70%, white) 0 12%, var(--enamel-c) 45%, color-mix(in srgb, var(--enamel-c) 55%, black) 72%);
+  box-shadow: 0 0 0 3px #0c0d0e, 0 3px 4px rgba(0, 0, 0, .6);
+}
+.pedal[data-form="pedal"] .knob::after { height: 11px; top: 3px; transform-origin: 50% 17px; background: var(--ink); }
+.pedal[data-form="pedal"] .pedal-name {
+  text-align: right; font-size: 21px; line-height: 1.05; font-variation-settings: "wdth" 110; letter-spacing: -.01em;
+  margin-top: auto; padding: 0 2px;
+}
+.pedal[data-form="pedal"] .pedal-meta { text-align: right; font-size: 10.5px; font-weight: 700; padding: 0 2px 8px; }
+
+/* tampa-pedal com borracha preta; setas de mover numa faixa embaixo */
+.pedal[data-form="pedal"] .pedal-foot {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 16px; align-items: center; row-gap: 2px;
+  margin: 0 -2px; padding: 0;
+}
+.pedal[data-form="pedal"] .pedal-foot .icon { grid-row: 2; width: 26px; height: 16px; font-size: 15px; color: var(--ink); }
+.pedal[data-form="pedal"] .move-left { justify-self: start; }
+.pedal[data-form="pedal"] .move-right { grid-column: 2; justify-self: end; }
+.pedal[data-form="pedal"] .footswitch {
+  grid-column: 1 / -1; grid-row: 1; width: 100%; height: 92px; border-radius: 6px; border: 0; cursor: pointer;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, .1), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #2a2b2f, #141517);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--enamel-c) 70%, black), 0 4px 0 rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.pedal[data-form="pedal"] .footswitch:active { transform: translateY(2px); box-shadow: 0 0 0 2px color-mix(in srgb, var(--enamel-c) 70%, black), 0 2px 0 rgba(0, 0, 0, .5); }
+/* parafuso de abrir a tampa, embaixo */
+.pedal[data-form="pedal"] .pedal-foot::after {
+  content: ""; position: absolute; left: 50%; bottom: -18px; width: 22px; height: 10px; margin-left: -11px;
+  border-radius: 3px 3px 2px 2px; background: linear-gradient(180deg, #2a2b2f, #0c0d0e);
+}
+
+/* footswitch redondo (base) */
+.footswitch {
+  width: 42px; height: 42px; border-radius: 50%; cursor: pointer; border: 3px solid #868c94;
+  background: radial-gradient(circle at 40% 35%, #f3f4f6, #9aa1ab 70%);
+  box-shadow: 0 3px 0 #3e434b, 0 5px 8px rgba(0, 0, 0, .4);
+}
+.footswitch:active { transform: translateY(2px); box-shadow: 0 1px 0 #3e434b; }
+
+/* ================= AMPLIFICADOR (cabeçote) =================
+   caixa de tolex preto com alça, grade de pano em cima e painel de
+   controles embaixo, com lâmpada piloto e chave liga/desliga */
+.head-box, .cab-box { display: contents; }
+.pedal:not([data-form="pedal"]) {
+  --tolex:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .06) 0 .8px, transparent 1.3px) 0 0 / 3px 3px,
+    linear-gradient(180deg, #2b2d31, #121315);
+  --tolex-edge: inset 0 0 0 2px #3a3d42, inset 0 0 0 4px #0b0c0d;
+  --handle: linear-gradient(180deg, #34373c, #101113);
+}
+.pedal:not([data-form="pedal"]) .enclosure {
+  color: #eceef1; padding: 8px 10px 10px; border-radius: 9px;
+  background: var(--tolex);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, .55), var(--tolex-edge);
+}
+.pedal[data-form="head"] .enclosure, .pedal[data-form="combo"] .enclosure { margin-top: 14px; }
+.pedal[data-form="head"] .enclosure::before, .pedal[data-form="combo"] .enclosure::before { /* alça */
+  content: ""; position: absolute; left: 50%; top: -12px; width: 84px; height: 12px; margin-left: -42px;
+  border-radius: 8px 8px 0 0; background: var(--handle);
+}
+.pedal[data-form="head"] .enclosure { width: 300px; }
+.pedal:not([data-form="pedal"]) .kind { opacity: .8; }
+.pedal:not([data-form="pedal"]) .remove,
+.pedal:not([data-form="pedal"]) .move-left,
+.pedal:not([data-form="pedal"]) .move-right { color: #eceef1; }
+
+/* grade de pano */
+.grille-area {
+  position: relative; border-radius: 4px; overflow: hidden;
+  background-color: #2c2a27;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, .35) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 2px #d9d5cc, inset 0 4px 10px rgba(0, 0, 0, .55);
+}
+.speaker {
+  width: 96px; height: 96px; border-radius: 50%; opacity: .55;
+  background: radial-gradient(circle, #4a4844 0 13%, #161514 15% 40%, #33312e 42% 60%, #121110 62% 68%, transparent 70%);
+}
+.pedal[data-form="head"] .grille-area { display: block; height: 56px; }
+
+/* painel de controles */
+.pedal:not([data-form="pedal"]) .face {
+  color: #17181b; padding: 8px 10px; border-radius: 4px;
+  background: linear-gradient(180deg, #e9e6dd, #cfcabd);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #0b0c0d;
+}
+.pedal[data-form="head"] .face, .pedal[data-form="combo"] .face {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center;
+}
+.pedal[data-form="head"] .pedal-name, .pedal[data-form="combo"] .pedal-name { grid-column: 1; font-size: 14px; }
+.pedal[data-form="head"] .pedal-meta, .pedal[data-form="combo"] .pedal-meta { grid-column: 1; }
+.pedal[data-form="head"] .knobs, .pedal[data-form="combo"] .knobs { grid-column: 2; grid-row: 1 / span 2; }
+.pedal:not([data-form="pedal"]) .knob { width: 38px; height: 38px; }
+.pedal:not([data-form="pedal"]) .knob::after { height: 11px; top: 3px; transform-origin: 50% 16px; }
+
+/* liga/desliga: lâmpada piloto + chave de alavanca no lugar do footswitch */
+.pedal:not([data-form="pedal"]) .pedal-foot { gap: 8px; }
+.pedal:not([data-form="pedal"]) .footswitch {
+  width: 20px; height: 30px; border-radius: 4px; border: 2px solid #0b0c0d;
+  background: linear-gradient(180deg, #5a5d63 0 50%, #2a2c30 50%); box-shadow: 0 2px 0 #000;
+}
+.pedal:not([data-form="pedal"]) .footswitch[aria-pressed="true"] { background: linear-gradient(180deg, #2a2c30 0 50%, #e0e2e5 50%); }
+.pedal:not([data-form="pedal"]) .led { /* lâmpada piloto de joia */
+  width: 13px; height: 13px; background: radial-gradient(circle at 38% 32%, #ffd0c4 0 12%, #7a1a12 34%, #3a0805 80%);
+}
+.pedal:not([data-form="pedal"]):not(.bypassed) .led { background: radial-gradient(circle at 38% 32%, #ffd0c4 0 12%, var(--lamp) 34%, #7a0d06 80%); box-shadow: 0 0 9px var(--lamp); }
+
+/* ================= AMP + CAIXA: cabeçote em cima do gabinete =================
+   o cabeçote (knobs, lâmpada, chave) fica por cima de uma caixa mais larga */
+.pedal[data-form="combo"] .enclosure {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 0; margin-top: 14px; background: none; box-shadow: none; border-radius: 0;
+}
+.pedal[data-form="combo"] .enclosure::before { content: none; }
+.pedal[data-form="combo"] .head-box {
+  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 6px;
+  width: 240px; padding: 8px 10px 8px; border-radius: 8px 8px 4px 4px;
+  background: var(--tolex); box-shadow: 0 6px 10px rgba(0, 0, 0, .5), var(--tolex-edge);
+}
+.pedal[data-form="combo"] .head-box::before { /* alça */
+  content: ""; position: absolute; left: 50%; top: -12px; width: 84px; height: 12px; margin-left: -42px;
+  border-radius: 8px 8px 0 0; background: var(--handle);
+}
+.pedal[data-form="combo"] .cab-box {
+  display: block; width: 310px; margin-top: 3px; padding: 12px; border-radius: 6px 6px 9px 9px;
+  background: var(--tolex); box-shadow: 0 10px 18px rgba(0, 0, 0, .55), var(--tolex-edge);
+}
+.pedal[data-form="combo"] .grille-area { display: block; height: 200px; }
+.pedal[data-form="combo"] .speaker { display: none; }
+/* 4 alto-falantes atrás da tela (2 no estilo clean) */
+.pedal[data-form="combo"] .grille-area::before {
+  content: ""; position: absolute; inset: 8px; opacity: .22;
+  background:
+    radial-gradient(circle at 25% 27%, #4a4844 0 7px, #161514 8px 28px, #33312e 29px 33px, transparent 34px),
+    radial-gradient(circle at 75% 27%, #4a4844 0 7px, #161514 8px 28px, #33312e 29px 33px, transparent 34px),
+    radial-gradient(circle at 25% 73%, #4a4844 0 7px, #161514 8px 28px, #33312e 29px 33px, transparent 34px),
+    radial-gradient(circle at 75% 73%, #4a4844 0 7px, #161514 8px 28px, #33312e 29px 33px, transparent 34px);
+}
+.pedal[data-trained] .face { box-shadow: inset 5px 0 0 var(--trained), inset 0 1px 0 #fff, 0 0 0 1px #0b0c0d; }
+
+/* ================= GABINETE (IR): grade com quatro alto-falantes ================= */
+.pedal[data-form="cab"] .enclosure { width: 230px; }
+.pedal[data-form="cab"] .grille-area { display: block; height: 170px; order: 1; }
+.pedal[data-form="cab"] .grille-area::before {
+  content: ""; position: absolute; inset: 10px; opacity: .5;
+  background:
+    radial-gradient(circle at 25% 27%, #4a4844 0 5%, #161514 6% 16%, #33312e 17% 22%, transparent 23%),
+    radial-gradient(circle at 75% 27%, #4a4844 0 5%, #161514 6% 16%, #33312e 17% 22%, transparent 23%),
+    radial-gradient(circle at 25% 73%, #4a4844 0 5%, #161514 6% 16%, #33312e 17% 22%, transparent 23%),
+    radial-gradient(circle at 75% 73%, #4a4844 0 5%, #161514 6% 16%, #33312e 17% 22%, transparent 23%);
+}
+.pedal[data-form="cab"] .speaker { display: none; }
+.pedal[data-form="cab"] .face { order: 2; }
+.pedal[data-form="cab"] .pedal-foot { order: 3; }
+
+/* cabeçote: grade em cima, painel de controles embaixo */
+.pedal[data-form="head"] .grille-area { order: 1; }
+.pedal[data-form="head"] .face { order: 2; }
+.pedal[data-form="head"] .pedal-foot { order: 3; }
+
+/* ================= ESTILOS DE AMPLIFICADOR POR GANHO =================
+   data-amp vem do tone_type do .nam ou do nome do arquivo (app.js: ampStyle) */
+
+/* --- high gain: tudo preto, painel de metal escovado escuro, tela preta --- */
+.pedal[data-amp="high"] {
+  --tolex:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .05) 0 .8px, transparent 1.3px) 0 0 / 3px 3px,
+    linear-gradient(180deg, #1a1b1d, #08090a);
+  --tolex-edge: inset 0 0 0 2px #2a2c30, inset 0 0 0 4px #050505;
+  --handle: linear-gradient(180deg, #1c1d20, #060607);
+}
+.pedal[data-amp="high"] .face {
+  color: #e9ebee;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #2b2d31, #151619);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 0 0 1px #000;
+}
+.pedal[data-amp="high"] .grille-area {
+  background-color: #0b0b0c;
+  background-image: radial-gradient(circle, #1f2023 0 1px, transparent 1.4px);
+  background-size: 4px 4px;
+  box-shadow: inset 0 0 0 2px #3a3c40, inset 0 4px 10px rgba(0, 0, 0, .7);
+}
+.pedal[data-amp="high"] .knob {
+  background: radial-gradient(circle at 42% 34%, #f2f3f5 0 10%, #9ea4ad 34%, #4b5058 70%);
+  box-shadow: 0 0 0 2px #050505, 0 3px 5px rgba(0, 0, 0, .6);
+}
+.pedal[data-amp="high"] .knob::after { background: #111; }
+
+/* --- crunch: tolex preto, painel dourado escovado, tela trançada escura --- */
+.pedal[data-amp="crunch"] .face {
+  color: #1a1408;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f1d58a, #c99d3e 55%, #a57b28);
+  box-shadow: inset 0 1px 0 #fff3c9, 0 0 0 1px #0b0c0d;
+}
+.pedal[data-amp="crunch"] .grille-area {
+  background-color: #2a2620;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(220, 205, 170, .16) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .45) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 2px #e6e0d2, inset 0 4px 10px rgba(0, 0, 0, .55);
+}
+.pedal[data-amp="crunch"] .knob {
+  background: radial-gradient(circle at 50% 50%, #f3dc95 0 26%, #a37a2a 30%, #1a1b1e 34%, #0e0f11 70%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, .5);
+}
+.pedal[data-amp="crunch"] .knob::after { background: #f6e7b8; }
+/* variante prata (pedida pelo nome: silver, jubilee...) */
+.pedal[data-amp="crunch"][data-silver] {
+  --tolex:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .22) 0 .8px, transparent 1.3px) 0 0 / 3px 3px,
+    linear-gradient(180deg, #c9ccd1, #8d9198);
+  --tolex-edge: inset 0 0 0 2px #e4e6ea, inset 0 0 0 4px #5d6168;
+}
+.pedal[data-amp="crunch"][data-silver] .kind,
+.pedal[data-amp="crunch"][data-silver] .remove,
+.pedal[data-amp="crunch"][data-silver] .move-left,
+.pedal[data-amp="crunch"][data-silver] .move-right { color: #17181b; }
+.pedal[data-amp="crunch"][data-silver] .face {
+  color: #17181b;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .25) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #eef0f3, #b5b9c0 60%, #979ca4);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #4a4e55;
+}
+.pedal[data-amp="crunch"][data-silver] .knob {
+  background: radial-gradient(circle at 50% 50%, #e9ebee 0 26%, #8b9097 30%, #1a1b1e 34%, #0e0f11 70%);
+}
+.pedal[data-amp="crunch"][data-silver] .knob::after { background: #f2f3f5; }
+
+/* --- clean (estilo combo clean americano dos anos 60): tolex preto, painel
+   preto com friso de alumínio em cima e embaixo, knobs pretos com saia
+   prateada numerada, tela prateada de trama fina com friso branco e dois
+   alto-falantes --- */
+.pedal[data-amp="clean"] {
+  --tolex:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #232427, #101113);
+}
+.pedal[data-amp="clean"] .face {
+  color: #f4f5f7;
+  background: linear-gradient(180deg, #19191b, #0c0c0d);
+  box-shadow:
+    inset 0 3px 0 #cfd3d8, inset 0 4px 0 #6d7279,
+    inset 0 -3px 0 #cfd3d8, inset 0 -4px 0 #6d7279, 0 0 0 1px #000;
+  padding: 10px 10px;
+}
+.pedal[data-amp="clean"] .pedal-name { font-style: italic; }
+.pedal[data-amp="clean"] .grille-area {
+  background-color: #c4c8cd;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(25, 32, 48, .28) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(25, 32, 48, .22) 0 1px, transparent 1px 3px),
+    radial-gradient(circle, rgba(255, 255, 255, .7) 0 .5px, transparent 1px),
+    linear-gradient(180deg, #d6d9dd, #aeb2b8);
+  background-size: auto, auto, 5px 5px, auto;
+  box-shadow: inset 0 0 0 2px #f4f4f2, inset 0 0 0 3px #1a1b1d, inset 0 6px 12px rgba(0, 0, 0, .3);
+}
+.pedal[data-amp="clean"] .speaker { opacity: .12; }
+.pedal[data-form="combo"][data-amp="clean"] .grille-area { height: 170px; }
+.pedal[data-form="combo"][data-amp="clean"] .grille-area::before {
+  opacity: .12;
+  background:
+    radial-gradient(circle at 27% 50%, #2a2c30 0 12px, #0e0f10 13px 54px, #2a2c30 55px 60px, transparent 61px),
+    radial-gradient(circle at 73% 50%, #2a2c30 0 12px, #0e0f10 13px 54px, #2a2c30 55px 60px, transparent 61px);
+}
+.pedal[data-amp="clean"] .knob { /* tampa preta + saia prateada com marcas */
+  background:
+    radial-gradient(circle, #2a2b2e 0 30%, #0d0d0e 44%, transparent 46%),
+    repeating-conic-gradient(from -135deg, #1b1c1f 0 2deg, transparent 2deg 27deg),
+    radial-gradient(circle, #e9ebee 0 58%, #8f949b 70%);
+  box-shadow: 0 0 0 1px #111, 0 3px 5px rgba(0, 0, 0, .55);
+}
+.pedal[data-amp="clean"] .knob::after { background: #f5f5f5; height: 9px; top: 6px; transform-origin: 50% 13px; }
+.pedal[data-form="pedal"].bypassed .enclosure { filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .45)) saturate(.2) brightness(.7); }
+
+/* ================= CELULAR: cadeia na vertical, alvos maiores para o dedo ================= */
+.chain > li + li::before, .chain > li.pedal + li.empty::before { content: none; }
+.chain > li { position: relative; }
+.chain > li + li { margin-top: 26px; }
+.chain > li + li::after { /* cabo entre os estágios */
+  content: ""; position: absolute; left: 50%; top: -26px; width: 4px; height: 26px; margin-left: -2px;
+  border-radius: 2px; background: #9aa0a8; z-index: -1;
+}
+.chain > li.pedal[data-form="head"] + li::after, .chain > li.split + li::after { top: -26px; }
+.chain { isolation: isolate; }
+.chain:not(:empty) { margin-bottom: 18px; }
+.enclosure { cursor: default; max-width: 100%; }
+.kind, .pedal[data-form="pedal"] .kind { font-size: 11px; }
+.pedal[data-form="pedal"] .enclosure { width: 250px; }
+.pedal[data-form="pedal"] .enclosure::after { box-shadow: 258px 0 0 #9ea3aa; }
+.pedal[data-form="head"] .enclosure { width: min(340px, 100%); }
+.pedal[data-form="cab"] .enclosure { width: min(270px, 100%); }
+.pedal[data-form="combo"] .enclosure { width: min(340px, 100%); }
+.pedal[data-form="combo"] .head-box { width: 88%; }
+.pedal[data-form="combo"] .cab-box { width: 100%; }
+.pedal-name, .pedal-meta { margin: 0; overflow-wrap: anywhere; }
+.knob { width: 48px; height: 48px; }
+.knob::after { transform-origin: 50% 20px; }
+.pedal[data-form="pedal"] .knob { width: 52px; height: 52px; }
+.pedal[data-form="pedal"] .knob::after { height: 14px; top: 4px; transform-origin: 50% 22px; }
+.pedal:not([data-form="pedal"]) .knob { width: 46px; height: 46px; }
+.pedal:not([data-form="pedal"]) .knob::after { height: 13px; top: 4px; transform-origin: 50% 19px; }
+.pedal[data-amp="clean"] .knob::after { height: 11px; top: 7px; transform-origin: 50% 16px; }
+.knob-wrap { min-width: 54px; }
+/* setas na vertical e área de toque confortável */
+.pedal .pedal-top .remove { width: 36px; height: 30px; }
+.pedal[data-form="pedal"] .pedal-foot { grid-template-rows: auto 34px; }
+.pedal[data-form="pedal"] .pedal-foot .icon { width: 52px; height: 34px; font-size: 20px; }
+.pedal:not([data-form="pedal"]) .pedal-foot .icon { width: 48px; height: 40px; }
+.pedal:not([data-form="pedal"]) .footswitch { width: 28px; height: 40px; }
+/* equipamento estreito (dentro de uma cadeia paralela em tela pequena) */
+.pedal { container-type: inline-size; }
+@container (max-width: 300px) {
+  .pedal[data-form="head"] .face, .pedal[data-form="combo"] .face { grid-template-columns: 1fr; row-gap: 4px; }
+  .pedal[data-form="head"] .knobs, .pedal[data-form="combo"] .knobs { grid-column: 1; grid-row: auto; }
+}
