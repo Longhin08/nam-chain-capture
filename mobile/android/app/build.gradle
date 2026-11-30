@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Assinatura do release vinda do ambiente (nunca versionada)
+def assinaturaRelease = [
+    CHAINCAP_KEYSTORE         : System.getenv('CHAINCAP_KEYSTORE'),
+    CHAINCAP_KEYSTORE_PASSWORD: System.getenv('CHAINCAP_KEYSTORE_PASSWORD'),
+    CHAINCAP_KEY_ALIAS        : System.getenv('CHAINCAP_KEY_ALIAS'),
+    CHAINCAP_KEY_PASSWORD     : System.getenv('CHAINCAP_KEY_PASSWORD'),
+]
+def temAssinatura = assinaturaRelease.values().every { it }
+
 android {
     namespace = "io.github.longhin08.namchaincapture"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -8,7 +17,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "0.1.0-beta"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +25,36 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (temAssinatura) {
+            release {
+                storeFile file(assinaturaRelease.CHAINCAP_KEYSTORE)
+                storePassword assinaturaRelease.CHAINCAP_KEYSTORE_PASSWORD
+                keyAlias assinaturaRelease.CHAINCAP_KEY_ALIAS
+                keyPassword assinaturaRelease.CHAINCAP_KEY_PASSWORD
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (temAssinatura) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+// Tarefa de release sem assinatura completa falha antes de gerar APK
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+        def faltando = assinaturaRelease.findAll { !it.value }.keySet().toList()
+        if (faltando) {
+            throw new GradleException("Assinatura do release incompleta. Defina: ${faltando.join(', ')}")
+        }
+        if (!project.file(assinaturaRelease.CHAINCAP_KEYSTORE).exists()) {
+            throw new GradleException("Arquivo CHAINCAP_KEYSTORE não encontrado: ${assinaturaRelease.CHAINCAP_KEYSTORE}")
         }
     }
 }

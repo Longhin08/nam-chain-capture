@@ -29,3 +29,19 @@ O workflow **App Android** (GitHub Actions) gera o APK como artefato. Para compi
 computador: JDK 21 e Android SDK; depois `npm ci && npx cap sync android` e, em `android/`,
 `./gradlew assembleDebug`. É um APK de depuração: para instalar uma versão nova pode ser
 preciso desinstalar a anterior.
+
+## APK beta assinado
+
+O release usa uma chave fixa, indicada por quatro variáveis de ambiente:
+
+- `CHAINCAP_KEYSTORE`: caminho do arquivo da keystore;
+- `CHAINCAP_KEYSTORE_PASSWORD`: senha da keystore;
+- `CHAINCAP_KEY_ALIAS`: alias da chave;
+- `CHAINCAP_KEY_PASSWORD`: senha da chave.
+
+Com as quatro definidas, em `android/` rode `./gradlew assembleRelease`; o APK sai em
+`app/build/outputs/apk/release/app-release.apk`. Sem alguma delas o release falha de propósito.
+
+Guarde a keystore e a senha **fora do git**. Sem a mesma chave não é possível atualizar um app já
+instalado: o Android recusa a instalação.
+
