@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 import zipfile
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.io import wavfile
 
 from chaincap import colab
 from chaincap.cab_ir import write_cab_ir
@@ -112,3 +114,29 @@ def test_phone_package_opens_in_colab(tmp_path, chains):
     parsed = [parse_node(n, base) for n in chain["stages"]]
     x = (np.random.default_rng(0).standard_normal(4800) * 0.1).astype(np.float32)
     assert np.any(render_chain(x, parsed).y)
+
+
+MOBILE = Path(__file__).resolve().parents[2] / "mobile" / "www"
+
+
+def _di_options():
+    html = (MOBILE / "index.html").read_text(encoding="utf-8")
+    block = re.search(r'<select id="di">(.*?)</select>', html, re.S).group(1)
+    return re.findall(r'<option value="([^"]+)"', block)
+
+
+def test_mobile_di_options_are_valid_wavs():
+    opts = _di_options()
+    assert len(opts) == 6
+    for rel in opts:
+        path = MOBILE / rel
+        assert path.is_file(), rel
+        sr, data = wavfile.read(path)
+        assert sr == 48000 and data.dtype == np.int16 and data.ndim == 1, rel
+
+
+def test_mobile_bass_clips_are_eight_seconds():
+    for n in (1, 2, 3):
+        sr, data = wavfile.read(MOBILE / "di" / f"baixo-{n}.wav")
+        assert sr == 48000
+        assert len(data) / sr == pytest.approx(8.0, abs=1e-3)
