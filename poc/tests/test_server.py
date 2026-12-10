@@ -177,7 +177,9 @@ def test_status_exposes_cab_hints():
 
 def test_preview_uses_only_builtin_test_audio():
     names = [f["name"] for f in client.get("/api/files").json()["di"] if f.get("builtin")]
-    assert server.BUILTIN_DI in names and len(names) == 3
+    assert server.BUILTIN_DI == "Strat limpa - loop (mil_dew).wav"  # padrão inalterado
+    assert server.BUILTIN_DI in names and len(names) == 6
+    assert {"Baixo 1.wav", "Baixo 2.wav", "Baixo 3.wav"} <= set(names)
     for f in client.get("/api/files").json()["di"]:
         if not f.get("builtin"):
             continue

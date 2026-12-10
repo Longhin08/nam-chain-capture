@@ -1024,7 +1024,7 @@ function setupPreview() {
       const res = await api(`/api/di-clip?${q}`);
       playBlob(await res.blob());
       note.className = "note";
-      note.textContent = "Tocando a guitarra crua, sem a cadeia.";
+      note.textContent = "Tocando o áudio sem efeitos.";
     } catch (e) {
       note.textContent = e.message;
       note.className = "note err";
