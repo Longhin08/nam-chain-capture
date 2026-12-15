@@ -116,6 +116,8 @@ cd poc && ../.venv/bin/python -m pytest -q
 
 As fixtures em `tests/fixtures/` foram geradas com `neural-amp-modeler==0.10.0` (formato legado + saídas de referência).
 
+- **Medir atraso de ida e volta (WASAPI/ASIO):** `python poc/tools/latency_test.py --list` e depois `python poc/tools/latency_test.py --device N` (ver `docs/sdd/specs/005-medir-latencia-wasapi.md`).
+
 ## Medições
 
 | Data | Máquina | Cadeia | Arch | Render | Treino | ESR | Obs. |
