@@ -71,6 +71,49 @@
         <p class="note" id="listen-note">O volume é normalizado para comparar; o pico real da cadeia aparece aqui.</p>
       </section>
 
+      <section class="panel" aria-labelledby="live-title">
+        <h2 id="live-title">Tocar ao vivo</h2>
+        <div class="row">
+          <label class="field">
+            <span>Entrada</span>
+            <select id="live-in">
+              <option value="pocket">Pocket Amp (USB)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Saída</span>
+            <select id="live-out">
+              <option value="speakers">Alto-falantes</option>
+            </select>
+          </label>
+        </div>
+        <div class="modes" id="live-modes">
+          <button type="button" class="mode" data-mode="shared" aria-pressed="true"><b>Padrão</b><small>Convive com os outros sons</small></button>
+          <button type="button" class="mode" data-mode="exclusive" aria-pressed="false"><b>Rápido</b><small>O app toma a placa só para ele</small></button>
+          <button type="button" class="mode" data-mode="asio" aria-pressed="false" disabled><b>Mínimo (ASIO)</b><small>Sem driver ASIO instalado</small></button>
+        </div>
+        <p class="note" id="live-hint"></p>
+        <label class="field">
+          <span>Buffer</span>
+          <select id="live-buffer">
+            <option value="64">64 amostras</option>
+            <option value="128" selected>128 amostras</option>
+            <option value="256">256 amostras</option>
+            <option value="480">480 amostras</option>
+          </select>
+        </label>
+        <p class="note">Atraso estimado: <b id="live-latency"></b></p>
+        <div class="row buttons">
+          <button type="button" id="live-toggle" class="primary">Ligar</button>
+          <span class="note" id="live-state">Desligado</span>
+        </div>
+        <div class="row">
+          <label class="field"><span>Entrada</span><div class="meter"><i></i></div></label>
+          <label class="field"><span>Saída</span><div class="meter"><i></i></div></label>
+        </div>
+        <p class="note">Tela de demonstração: ainda não toca som. Os atrasos são exemplos, não medidas.</p>
+      </section>
+
       <section class="panel" aria-labelledby="train-title">
         <h2 id="train-title">Treinar captura única</h2>
         <label class="field">

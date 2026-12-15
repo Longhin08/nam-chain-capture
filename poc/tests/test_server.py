@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import tempfile
 import threading
 
@@ -135,6 +136,32 @@ def test_job_ids_are_validated():
 def test_static_ui_is_served():
     r = client.get("/")
     assert r.status_code == 200 and "Chain Capture" in r.text
+
+
+def test_live_panel_is_served():
+    html = client.get("/").text
+    for marker in ('id="live-title"', 'id="live-modes"', 'id="live-buffer"', 'id="live-toggle"'):
+        assert marker in html
+    for name in ("Padrão", "Rápido", "Mínimo (ASIO)"):
+        assert name in html
+
+
+def test_live_panel_mode_defaults():
+    html = client.get("/").text
+    asio = re.search(r'<button[^>]*data-mode="asio"[^>]*>', html).group(0)
+    shared = re.search(r'<button[^>]*data-mode="shared"[^>]*>', html).group(0)
+    assert "disabled" in asio
+    assert 'aria-pressed="true"' in shared
+
+
+def test_live_script_has_setup_and_no_sounddevice():
+    js = client.get("/app.js").text
+    assert "function setupLive" in js
+    assert "sounddevice" not in js
+
+
+def test_live_panel_has_demo_warning():
+    assert "ainda não toca som" in client.get("/").text
 
 
 def test_rejects_foreign_host_header():

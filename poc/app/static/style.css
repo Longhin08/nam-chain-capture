@@ -574,3 +574,13 @@ audio { width: 100%; }
 .colab-file { font-weight: 700; overflow-wrap: anywhere; padding: 10px 12px; border-radius: var(--radius); background: var(--bg); }
 .colab-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
 .colab .row button { flex: 1; }
+
+/* ---------- tocar ao vivo ---------- */
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mode { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; text-align: left; font-size: 14px; }
+.mode b { font-size: 14px; }
+.mode small { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.mode[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.mode:disabled { opacity: .5; cursor: not-allowed; }
+.meter { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.meter i { display: block; width: 0; height: 100%; background: var(--accent); }

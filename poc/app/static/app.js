@@ -1032,6 +1032,44 @@ function setupPreview() {
   };
 }
 
+function setupLive() {
+  const modes = $("#live-modes");
+  const buttons = [...modes.querySelectorAll(".mode")];
+  const hint = $("#live-hint");
+  const latency = $("#live-latency");
+  const HINTS = {
+    shared: "Padrão: atraso maior, mas o som do computador continua funcionando.",
+    exclusive: "Rápido: atraso menor. Outros programas ficam sem som enquanto estiver ligado.",
+    asio: "Mínimo: o menor atraso. Precisa de driver ASIO.",
+  };
+  const BASE = { shared: 10, exclusive: 3, asio: 2 };
+  const currentMode = () => buttons.find((b) => b.getAttribute("aria-pressed") === "true").dataset.mode;
+  const updateLatency = () => {
+    const mode = currentMode();
+    const buffer = Number($("#live-buffer").value);
+    const factor = mode === "shared" ? 1.5 : 2;
+    latency.textContent = `~${Math.round(BASE[mode] + buffer / 48 * factor)} ms (exemplo)`;
+  };
+  modes.addEventListener("click", (e) => {
+    const btn = e.target.closest(".mode");
+    if (!btn || btn.disabled) return;
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b === btn));
+    hint.textContent = HINTS[btn.dataset.mode];
+    updateLatency();
+  });
+  $("#live-buffer").addEventListener("change", updateLatency);
+  const toggle = $("#live-toggle");
+  const state = $("#live-state");
+  let live = false;
+  toggle.addEventListener("click", () => {
+    live = !live;
+    toggle.textContent = live ? "Desligar" : "Ligar";
+    state.textContent = live ? "Ligado (demonstração)" : "Desligado";
+  });
+  hint.textContent = HINTS.shared;
+  updateLatency();
+}
+
 // ------------------------------------------------------------ treino
 
 function setupTrain() {
@@ -1298,6 +1336,7 @@ async function boot() {
   setupLibrary();
   setupBoard();
   setupPreview();
+  setupLive();
   try {
     await refreshStatus();
     if (state.status.v3.downloading) pollStatus();
