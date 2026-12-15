@@ -5,9 +5,11 @@ import numpy as np
 import pytest
 
 from tools.latency_test import (
+    channels_for,
     estimate_delays,
     make_click,
     mode_label,
+    parse_device,
     summarize,
 )
 
@@ -60,6 +62,46 @@ def test_import_nao_importa_sounddevice(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", None)
     module = importlib.import_module("tools.latency_test")
     assert module is not None
+
+
+def test_parse_device():
+    assert parse_device("21,17") == (21, 17)
+    assert parse_device("17") == 17
+    assert parse_device(None) is None
+    assert parse_device("") is None
+
+
+def test_parse_device_invalido():
+    for text in ("a,b", "1,2,3", "1,"):
+        with pytest.raises(ValueError):
+            parse_device(text)
+
+
+def test_channels_for_dois_dispositivos():
+    assert channels_for(
+        {"max_input_channels": 2, "max_output_channels": 0},
+        {"max_input_channels": 0, "max_output_channels": 2},
+    ) == (2, 2)
+
+
+def test_channels_for_limita_em_dois():
+    assert channels_for(
+        {"max_input_channels": 1, "max_output_channels": 0},
+        {"max_input_channels": 0, "max_output_channels": 8},
+    ) == (1, 2)
+
+
+def test_channels_for_sem_canais():
+    with pytest.raises(ValueError, match="entrada"):
+        channels_for(
+            {"max_input_channels": 0, "max_output_channels": 0},
+            {"max_input_channels": 0, "max_output_channels": 2},
+        )
+    with pytest.raises(ValueError, match="saída"):
+        channels_for(
+            {"max_input_channels": 2, "max_output_channels": 0},
+            {"max_input_channels": 0, "max_output_channels": 0},
+        )
 
 
 def test_mode_label():

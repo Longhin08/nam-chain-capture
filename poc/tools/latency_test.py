@@ -1,4 +1,5 @@
 import argparse
+import sys
 import time
 
 import numpy as np
@@ -60,6 +61,33 @@ def mode_label(mode):
     return f"{MODE_LABELS[mode]} ({mode})"
 
 
+def parse_device(text):
+    if text is None or not str(text).strip():
+        return None
+    parts = [p.strip() for p in str(text).split(",")]
+    if len(parts) == 1 and parts[0]:
+        try:
+            return int(parts[0])
+        except ValueError:
+            pass
+    elif len(parts) == 2 and parts[0] and parts[1]:
+        try:
+            return (int(parts[0]), int(parts[1]))
+        except ValueError:
+            pass
+    raise ValueError("--device: use N ou ENTRADA,SAÍDA")
+
+
+def channels_for(in_info, out_info):
+    n_in = min(2, in_info["max_input_channels"])
+    n_out = min(2, out_info["max_output_channels"])
+    if n_in <= 0:
+        raise ValueError("dispositivo sem canais de entrada")
+    if n_out <= 0:
+        raise ValueError("dispositivo sem canais de saída")
+    return n_in, n_out
+
+
 def _asio_device(sd, device):
     hostapis = sd.query_hostapis()
     asio_host = None
@@ -99,11 +127,24 @@ def run(mode, device, buffer, sr=48000):
     extra_settings = None
     dev = device
     if mode in ("shared", "exclusive"):
-        extra_settings = sd.WasapiSettings(exclusive=(mode == "exclusive"))
+        extra_settings = sd.WasapiSettings(
+            exclusive=(mode == "exclusive"),
+            auto_convert=(mode == "shared"),
+        )
     elif mode == "asio":
+        if isinstance(device, tuple):
+            raise ValueError("ASIO usa um dispositivo só")
         dev = _asio_device(sd, device)
     else:
         raise ValueError(f"modo desconhecido: {mode}")
+
+    if isinstance(dev, tuple):
+        in_dev, out_dev = dev
+    elif dev is None:
+        in_dev, out_dev = sd.default.device
+    else:
+        in_dev = out_dev = dev
+    channels = channels_for(sd.query_devices(in_dev), sd.query_devices(out_dev))
 
     pos = [0]
 
@@ -124,7 +165,7 @@ def run(mode, device, buffer, sr=48000):
         blocksize=buffer,
         latency="low",
         device=dev,
-        channels=1,
+        channels=channels,
         dtype="float32",
         extra_settings=extra_settings,
         callback=callback,
@@ -156,6 +197,10 @@ def _list_devices(sd):
                 f"buffers mínimos reportados: low in {low_in:.4f}s, "
                 f"low out {low_out:.4f}s"
             )
+    print(
+        "Aparelho USB aparece em dois dispositivos (entrada e saída): "
+        "use `--device ENTRADA,SAÍDA`."
+    )
 
 
 def main():
@@ -165,7 +210,11 @@ def main():
         description="Mede o atraso de ida e volta (saída + entrada) do aparelho."
     )
     parser.add_argument("--list", action="store_true", help="lista dispositivos WASAPI e ASIO")
-    parser.add_argument("--device", type=int, default=None, help="índice do dispositivo")
+    parser.add_argument(
+        "--device",
+        default=None,
+        help="índice do dispositivo ou ENTRADA,SAÍDA",
+    )
     parser.add_argument(
         "--buffers",
         default="64,128,256,480",
@@ -181,6 +230,12 @@ def main():
     if args.list:
         _list_devices(sd)
         return
+
+    try:
+        device = parse_device(args.device)
+    except ValueError as exc:
+        print(str(exc))
+        sys.exit(2)
 
     host_names = [str(h.get("name", "")).upper() for h in sd.query_hostapis()]
     has_asio = any("ASIO" in n for n in host_names)
@@ -199,7 +254,7 @@ def main():
             continue
         for buffer in buffers:
             try:
-                sent, recorded = run(mode, args.device, buffer, sr=sr)
+                sent, recorded = run(mode, device, buffer, sr=sr)
             except Exception as exc:
                 print(f"{label}  {buffer}  recusado: {exc}")
                 continue
