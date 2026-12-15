@@ -9,47 +9,106 @@ from tools.latency_test import (
     estimate_delays,
     make_click,
     mode_label,
+    noise_floor_rms,
     parse_device,
+    pick_samplerate,
     summarize,
 )
 
 
+def _inicios_de_rajada(sinal, sr):
+    acima = np.flatnonzero(np.abs(sinal) > 0)
+    inicios = []
+    ultimo = -1
+    for idx in acima:
+        idx = int(idx)
+        if not inicios or idx - ultimo > int(0.01 * sr):
+            inicios.append(idx)
+        ultimo = idx
+    return inicios
+
+
 def test_make_click():
-    click = make_click(48000)
+    sr = 48000
+    click = make_click(sr)
     assert click.dtype == np.float32
     assert click.ndim == 1
-    peaks = np.flatnonzero(click > 0.05)
-    assert len(peaks) == 10
-    assert np.count_nonzero(click) == 10
-    assert np.allclose(click[peaks], 0.8)
-    assert np.all(np.diff(peaks) == 24000)
+    assert len(click) == int(round(sr * (0.5 + 10 * 0.5)))
+    assert np.max(np.abs(click)) <= 0.8 + 1e-6
+    assert np.all(click[: int(0.5 * sr)] == 0)
+    inicios = _inicios_de_rajada(click, sr)
+    assert len(inicios) == 10
+    for i, inicio in enumerate(inicios):
+        esperado = int(round(sr * (0.5 + i * 0.5)))
+        assert abs(inicio - esperado) <= 2
+    assert np.array_equal(click, make_click(sr))
 
 
-def test_estimate_delays_atraso_480_amostras():
-    sent = make_click(48000)
+def test_estimate_delays_480_amostras_com_ruido():
+    sr = 48000
+    rng = np.random.default_rng(1)
+    sent = make_click(sr)
     recorded = np.concatenate([np.zeros(480, dtype=np.float32), sent])
-    delays = estimate_delays(sent, recorded, 48000)
+    recorded = (recorded + rng.normal(0, 0.1, recorded.shape)).astype(np.float32)
+    delays = estimate_delays(sent, recorded, sr)
     assert len(delays) == 10
-    assert all(abs(d - 10.0) <= 0.05 for d in delays)
+    assert all(abs(atraso - 10.0) <= 0.1 for atraso, _ in delays)
 
 
-def test_estimate_delays_com_ruido_e_atraso_240_amostras():
-    rng = np.random.default_rng(0)
-    sent = make_click(48000)
+def test_estimate_delays_240_amostras_com_tom_60hz():
+    sr = 48000
+    sent = make_click(sr)
     recorded = np.concatenate([np.zeros(240, dtype=np.float32), sent])
-    recorded = recorded + rng.normal(0, 0.01, recorded.shape).astype(np.float32)
-    delays = estimate_delays(sent, recorded, 48000)
+    t = np.arange(len(recorded)) / float(sr)
+    recorded = (recorded + 0.3 * np.sin(2 * np.pi * 60 * t)).astype(np.float32)
+    delays = estimate_delays(sent, recorded, sr)
     assert len(delays) == 10
-    assert all(abs(d - 5.0) <= 0.05 for d in delays)
+    assert all(abs(atraso - 5.0) <= 0.1 for atraso, _ in delays)
 
 
-def test_estimate_delays_gravacao_zerada():
-    sent = make_click(48000)
-    assert estimate_delays(sent, np.zeros_like(sent), 48000) == []
+def test_estimate_delays_so_ruido():
+    sr = 48000
+    rng = np.random.default_rng(2)
+    sent = make_click(sr)
+    recorded = rng.normal(0, 0.1, len(sent)).astype(np.float32)
+    assert estimate_delays(sent, recorded, sr) == []
+
+
+def test_noise_floor_rms():
+    sr = 48000
+    rng = np.random.default_rng(3)
+    sent = make_click(sr)
+    recorded = (sent + rng.normal(0, 0.02, len(sent))).astype(np.float32)
+    assert noise_floor_rms(recorded, sr) == pytest.approx(0.02, rel=0.1)
+
+
+def test_pick_samplerate():
+    assert pick_samplerate(
+        "shared",
+        {"default_samplerate": 44100.0},
+        {"default_samplerate": 48000.0},
+    ) == 48000
+    assert pick_samplerate(
+        "exclusive",
+        {"default_samplerate": 44100.0},
+        {"default_samplerate": 44100.0},
+    ) == 44100
+    with pytest.raises(ValueError, match="taxas diferentes"):
+        pick_samplerate(
+            "exclusive",
+            {"default_samplerate": 44100.0},
+            {"default_samplerate": 48000.0},
+        )
 
 
 def test_summarize():
-    assert summarize([5, 6, 7]) == {"n": 3, "min": 5, "median": 6, "max": 7}
+    assert summarize([(5.0, 10.0), (6.0, 12.0), (7.0, 9.0)]) == {
+        "n": 3,
+        "min": 5.0,
+        "median": 6.0,
+        "max": 7.0,
+        "confianca_min": 9.0,
+    }
 
 
 def test_summarize_vazio_levanta_value_error():

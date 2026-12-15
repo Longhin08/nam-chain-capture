@@ -116,7 +116,7 @@ cd poc && ../.venv/bin/python -m pytest -q
 
 As fixtures em `tests/fixtures/` foram geradas com `neural-amp-modeler==0.10.0` (formato legado + saídas de referência).
 
-- **Medir atraso de ida e volta (WASAPI/ASIO):** `python poc/tools/latency_test.py --list` e depois `python poc/tools/latency_test.py --device N` ou `--device ENTRADA,SAÍDA` (ver `docs/sdd/specs/005-medir-latencia-wasapi.md`).
+- **Medir atraso de ida e volta (WASAPI/ASIO):** `python poc/tools/latency_test.py --list` e depois `python poc/tools/latency_test.py --device N` ou `--device ENTRADA,SAÍDA` (ver `docs/sdd/specs/005-medir-latencia-wasapi.md`). Se o "ruído antes do 1º clique" vier alto, o laço está com realimentação ou o aparelho está tocando som próprio: abaixe o ganho ou desative o efeito.
 
 ## Medições
 

@@ -3,56 +3,111 @@ import sys
 import time
 
 import numpy as np
+from scipy.signal import correlate
 
 MODE_LABELS = {"shared": "Padrão", "exclusive": "Rápido", "asio": "Mínimo (ASIO)"}
 
+CLICK_DURATION_S = 0.02
+CLICK_F_START = 1000.0
+CLICK_F_END = 8000.0
+CLICK_AMPLITUDE = 0.8
 
-def make_click(sr, n_clicks=10, gap_s=0.5):
-    total = int(round(sr * gap_s * n_clicks))
+
+def make_click(sr, n_clicks=10, gap_s=0.5, lead_s=0.5):
+    total = int(round(sr * (lead_s + n_clicks * gap_s)))
     click = np.zeros(total, dtype=np.float32)
-    step = int(round(sr * gap_s))
+    duration = int(round(sr * CLICK_DURATION_S))
+    t = np.arange(duration) / float(sr)
+    phase = 2 * np.pi * (
+        CLICK_F_START * t
+        + (CLICK_F_END - CLICK_F_START) * t * t / (2 * CLICK_DURATION_S)
+    )
+    burst = CLICK_AMPLITUDE * np.sin(phase) * np.hanning(duration)
     for i in range(n_clicks):
-        click[i * step] = 0.8
+        start = int(round(sr * (lead_s + i * gap_s)))
+        end = min(total, start + duration)
+        click[start:end] = burst[: end - start]
     return click
 
 
-def estimate_delays(sent, recorded, sr):
+def noise_floor_rms(recorded, sr, lead_s=0.5):
+    recorded = np.asarray(recorded, dtype=np.float32)
+    start = int(round(sr * 0.05))
+    end = int(round(sr * lead_s))
+    window = recorded[start:end]
+    if len(window) == 0:
+        return 0.0
+    return float(np.sqrt(np.mean(np.square(window))))
+
+
+def estimate_delays(sent, recorded, sr, gap_s=0.5):
     sent = np.asarray(sent, dtype=np.float32)
     recorded = np.asarray(recorded, dtype=np.float32)
-    above = np.flatnonzero(sent > 0.05)
+    above = np.flatnonzero(np.abs(sent) > 0.05)
     if len(above) == 0:
         return []
-    clicks = [int(above[0])]
+    merge = int(round(sr * 0.05))
+    groups = []
+    start = prev = int(above[0])
     for idx in above[1:]:
-        if int(idx) > clicks[-1] + 1:
-            clicks.append(int(idx))
-    if len(clicks) > 1:
-        gap = int(round(float(np.median(np.diff(clicks)))))
-    else:
-        gap = max(1, len(recorded) - clicks[0])
+        idx = int(idx)
+        if idx > prev + merge:
+            groups.append((start, prev))
+            start = idx
+        prev = idx
+    groups.append((start, prev))
+
+    gap = int(round(sr * gap_s))
     delays = []
-    for pos in clicks:
-        end = min(len(recorded), pos + gap)
-        window = recorded[pos:end]
-        if len(window) == 0 or float(np.max(window)) <= 0.05:
+    for group_start, group_end in groups:
+        pos = group_start
+        while pos > 0 and sent[pos - 1] != 0:
+            pos -= 1
+        end = group_end
+        while end + 1 < len(sent) and sent[end + 1] != 0:
+            end += 1
+        template = sent[pos : end + 1]
+        window = recorded[pos : min(len(recorded), pos + gap)]
+        if len(template) == 0 or len(window) < len(template):
             continue
-        peak = int(np.argmax(window))
-        delays.append(peak * 1000.0 / sr)
+        corr = correlate(window, template, mode="valid")
+        peak = float(np.max(corr))
+        confianca = peak / (float(np.median(np.abs(corr))) + 1e-9)
+        if confianca < 8:
+            continue
+        atraso = int(np.argmax(corr)) * 1000.0 / sr
+        delays.append((atraso, confianca))
     return delays
 
 
-def summarize(delays_ms):
-    if len(delays_ms) == 0:
+def summarize(delays):
+    if len(delays) == 0:
         raise ValueError("nenhum atraso medido")
-    values = [float(d) for d in delays_ms]
-    values.sort()
+    values = sorted(float(atraso) for atraso, _ in delays)
+    confiancas = [float(confianca) for _, confianca in delays]
     n = len(values)
     mid = n // 2
     if n % 2:
         median = values[mid]
     else:
         median = (values[mid - 1] + values[mid]) / 2.0
-    return {"n": n, "min": values[0], "median": median, "max": values[-1]}
+    return {
+        "n": n,
+        "min": values[0],
+        "median": median,
+        "max": values[-1],
+        "confianca_min": min(confiancas),
+    }
+
+
+def pick_samplerate(mode, in_info, out_info, default=48000):
+    if mode == "exclusive":
+        in_rate = int(in_info["default_samplerate"])
+        out_rate = int(out_info["default_samplerate"])
+        if in_rate != out_rate:
+            raise ValueError("entrada e saída com taxas diferentes")
+        return in_rate
+    return default
 
 
 def mode_label(mode):
@@ -119,11 +174,9 @@ def _asio_device(sd, device):
     return device
 
 
-def run(mode, device, buffer, sr=48000):
+def run(mode, device, buffer, default_sr=48000):
     import sounddevice as sd
 
-    sent = make_click(sr)
-    recorded = np.zeros_like(sent)
     extra_settings = None
     dev = device
     if mode in ("shared", "exclusive"):
@@ -144,8 +197,13 @@ def run(mode, device, buffer, sr=48000):
         in_dev, out_dev = sd.default.device
     else:
         in_dev = out_dev = dev
-    channels = channels_for(sd.query_devices(in_dev), sd.query_devices(out_dev))
+    in_info = sd.query_devices(in_dev)
+    out_info = sd.query_devices(out_dev)
+    channels = channels_for(in_info, out_info)
+    sr = pick_samplerate(mode, in_info, out_info, default_sr)
 
+    sent = make_click(sr)
+    recorded = np.zeros_like(sent)
     pos = [0]
 
     def callback(indata, outdata, frames, time_info, status):
@@ -173,7 +231,7 @@ def run(mode, device, buffer, sr=48000):
         while pos[0] < len(sent):
             time.sleep(0.01)
 
-    return sent, recorded
+    return sent, recorded, sr
 
 
 def _list_devices(sd):
@@ -241,7 +299,6 @@ def main():
     has_asio = any("ASIO" in n for n in host_names)
     buffers = [int(b.strip()) for b in args.buffers.split(",") if b.strip()]
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
-    sr = 48000
 
     for mode in modes:
         if mode == "asio" and not has_asio:
@@ -254,22 +311,25 @@ def main():
             continue
         for buffer in buffers:
             try:
-                sent, recorded = run(mode, device, buffer, sr=sr)
+                sent, recorded, sr = run(mode, device, buffer)
             except Exception as exc:
                 print(f"{label}  {buffer}  recusado: {exc}")
                 continue
-            peak = float(np.max(np.abs(recorded))) if len(recorded) else 0.0
-            rms = float(np.sqrt(np.mean(np.square(recorded)))) if len(recorded) else 0.0
-            print(f"  pico {peak:.3f}  RMS {rms:.4f}")
+            noise = noise_floor_rms(recorded, sr)
+            print(f"  ruído antes do 1º clique: RMS {noise:.4f}")
             try:
                 delays = estimate_delays(sent, recorded, sr)
                 s = summarize(delays)
-                print(
-                    f"{label}  {buffer}  "
-                    f"{s['min']:.2f} / {s['median']:.2f} / {s['max']:.2f} (ms)"
+                linha = (
+                    f"{label}  {buffer}  {sr} Hz  "
+                    f"{s['min']:.2f} / {s['median']:.2f} / {s['max']:.2f} (ms)  "
+                    f"confiança mín {s['confianca_min']:.1f}  n={s['n']} de 10"
                 )
+                if s["n"] < 5:
+                    linha += "  (medida pouco confiável)"
+                print(linha)
             except ValueError:
-                print(f"{label}  {buffer}  sem pico acima de 0,05")
+                print(f"{label}  {buffer}  {sr} Hz  sem rajada confiável")
 
     print(
         "Compartilhado mede o que o PortAudio entrega; `IAudioClient3` "
