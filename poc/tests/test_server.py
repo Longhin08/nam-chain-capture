@@ -4,8 +4,10 @@ import io
 import json
 import os
 import re
+import sys
 import tempfile
 import threading
+import types
 
 import numpy as np
 import pytest
@@ -379,3 +381,82 @@ def test_colab_package_goes_to_downloads_in_desktop_app(tmp_path, monkeypatch):
     assert info["saved"] == str(tmp_path / "Rig.chaincap") and (tmp_path / "Rig.chaincap").is_file()
     info2 = client.post("/api/colab/package", json=body).json()  # não sobrescreve
     assert info2["saved"] != info["saved"]
+
+
+def fake_sounddevice(hosts, devices):
+    return types.SimpleNamespace(
+        query_hostapis=lambda: hosts,
+        query_devices=lambda: devices,
+    )
+
+
+def test_audio_devices_lists_wasapi_and_asio_without_duplicates(monkeypatch):
+    hosts = [{"name": "Windows WASAPI"}, {"name": "ASIO4ALL"}]
+    devices = [
+        {"name": "Pocket Amp", "hostapi": 0, "max_input_channels": 2, "max_output_channels": 2},
+        {"name": "Pocket Amp", "hostapi": 1, "max_input_channels": 2, "max_output_channels": 2},
+        {"name": "Microfone", "hostapi": 0, "max_input_channels": 1, "max_output_channels": 0},
+    ]
+    monkeypatch.setitem(sys.modules, "sounddevice", fake_sounddevice(hosts, devices))
+    d = client.get("/api/audio-devices").json()
+    assert d["available"] is True
+    assert d["inputs"] == ["Pocket Amp", "Microfone"]
+    assert d["modes"] == {"shared": True, "exclusive": True, "asio": True}
+
+
+def test_audio_devices_without_asio(monkeypatch):
+    hosts = [{"name": "Windows WASAPI"}]
+    devices = [{"name": "Pocket Amp", "hostapi": 0, "max_input_channels": 2, "max_output_channels": 2}]
+    monkeypatch.setitem(sys.modules, "sounddevice", fake_sounddevice(hosts, devices))
+    modes = client.get("/api/audio-devices").json()["modes"]
+    assert modes["asio"] is False
+    assert modes["shared"] is True and modes["exclusive"] is True
+
+
+def test_audio_devices_output_only_not_in_inputs(monkeypatch):
+    hosts = [{"name": "Windows WASAPI"}]
+    devices = [
+        {"name": "Alto-falantes", "hostapi": 0, "max_input_channels": 0, "max_output_channels": 2},
+    ]
+    monkeypatch.setitem(sys.modules, "sounddevice", fake_sounddevice(hosts, devices))
+    d = client.get("/api/audio-devices").json()
+    assert "Alto-falantes" not in d["inputs"]
+    assert d["outputs"] == ["Alto-falantes"]
+
+
+def test_audio_devices_lists_all_on_alsa(monkeypatch):
+    hosts = [{"name": "ALSA"}]
+    devices = [
+        {"name": "Placa", "hostapi": 0, "max_input_channels": 2, "max_output_channels": 2},
+        {"name": "Saída", "hostapi": 0, "max_input_channels": 0, "max_output_channels": 2},
+    ]
+    monkeypatch.setitem(sys.modules, "sounddevice", fake_sounddevice(hosts, devices))
+    d = client.get("/api/audio-devices").json()
+    assert d["inputs"] == ["Placa"] and d["outputs"] == ["Placa", "Saída"]
+    assert d["modes"] == {"shared": False, "exclusive": False, "asio": False}
+
+
+def test_audio_devices_without_sounddevice(monkeypatch):
+    monkeypatch.setitem(sys.modules, "sounddevice", None)
+    r = client.get("/api/audio-devices")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["available"] is False and d["inputs"] == [] and d["outputs"] == []
+    assert d["modes"] == {"shared": False, "exclusive": False, "asio": False}
+
+
+def test_audio_devices_query_error(monkeypatch):
+    def boom():
+        raise RuntimeError("sem placa")
+
+    sd = types.SimpleNamespace(query_hostapis=lambda: [{"name": "ALSA"}], query_devices=boom)
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    r = client.get("/api/audio-devices")
+    assert r.status_code == 200 and r.json()["available"] is False
+
+
+def test_live_panel_uses_real_devices():
+    html = client.get("/").text
+    assert "Pocket Amp (USB)" not in html
+    js = client.get("/app.js").text
+    assert "/api/audio-devices" in js and "sounddevice" not in js

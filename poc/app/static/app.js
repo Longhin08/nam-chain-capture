@@ -1037,18 +1037,84 @@ function setupLive() {
   const buttons = [...modes.querySelectorAll(".mode")];
   const hint = $("#live-hint");
   const latency = $("#live-latency");
+  const panel = $("#live-title").closest(".panel");
   const HINTS = {
     shared: "Padrão: atraso maior, mas o som do computador continua funcionando.",
     exclusive: "Rápido: atraso menor. Outros programas ficam sem som enquanto estiver ligado.",
     asio: "Mínimo: o menor atraso. Precisa de driver ASIO.",
   };
+  const LABELS = {
+    shared: ["Convive com os outros sons", "Só no Windows"],
+    exclusive: ["O app toma a placa só para ele", "Só no Windows"],
+    asio: ["O menor atraso", "Sem driver ASIO instalado"],
+  };
   const BASE = { shared: 10, exclusive: 3, asio: 2 };
-  const currentMode = () => buttons.find((b) => b.getAttribute("aria-pressed") === "true").dataset.mode;
+  const currentMode = () => {
+    const b = buttons.find((b) => b.getAttribute("aria-pressed") === "true");
+    return b ? b.dataset.mode : null;
+  };
   const updateLatency = () => {
     const mode = currentMode();
     const buffer = Number($("#live-buffer").value);
     const factor = mode === "shared" ? 1.5 : 2;
-    latency.textContent = `~${Math.round(BASE[mode] + buffer / 48 * factor)} ms (exemplo)`;
+    latency.textContent = mode ? `~${Math.round(BASE[mode] + buffer / 48 * factor)} ms (exemplo)` : "—";
+  };
+  const showNote = (text) => {
+    let n = panel.querySelector(".live-error");
+    if (!n) {
+      n = document.createElement("p");
+      n.className = "note err live-error";
+      panel.append(n);
+    }
+    n.textContent = text;
+  };
+  const fill = (sel, names, emptyText) => {
+    let saved = "";
+    try { saved = localStorage.getItem(sel.id) || ""; } catch {}
+    sel.innerHTML = "";
+    if (!names.length) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = emptyText;
+      o.disabled = true;
+      sel.append(o);
+      return;
+    }
+    for (const name of names) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name;
+      sel.append(o);
+    }
+    if (names.includes(saved)) sel.value = saved;
+  };
+  const setModes = (supported) => {
+    for (const b of buttons) {
+      const on = !!supported[b.dataset.mode];
+      b.disabled = !on;
+      b.querySelector("small").textContent = LABELS[b.dataset.mode][on ? 0 : 1];
+    }
+    let chosen = buttons.find((b) => b.getAttribute("aria-pressed") === "true" && !b.disabled);
+    if (!chosen) chosen = buttons.find((b) => !b.disabled);
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b === chosen));
+    hint.textContent = chosen ? HINTS[chosen.dataset.mode] : "Nenhum modo de baixa latência neste computador.";
+    updateLatency();
+  };
+  const loadDevices = async () => {
+    let d;
+    try {
+      d = await (await api("/api/audio-devices")).json();
+    } catch {
+      showNote("Não consegui listar os dispositivos de áudio.");
+      return;
+    }
+    if (!d.available) {
+      showNote("Não consegui listar os dispositivos de áudio.");
+      return;
+    }
+    fill($("#live-in"), d.inputs, "Nenhuma entrada encontrada");
+    fill($("#live-out"), d.outputs, "Nenhuma saída encontrada");
+    setModes(d.modes);
   };
   modes.addEventListener("click", (e) => {
     const btn = e.target.closest(".mode");
@@ -1058,6 +1124,12 @@ function setupLive() {
     updateLatency();
   });
   $("#live-buffer").addEventListener("change", updateLatency);
+  $("#live-in").addEventListener("change", (e) => {
+    try { localStorage.setItem("live-in", e.target.value); } catch {}
+  });
+  $("#live-out").addEventListener("change", (e) => {
+    try { localStorage.setItem("live-out", e.target.value); } catch {}
+  });
   const toggle = $("#live-toggle");
   const state = $("#live-state");
   let live = false;
@@ -1068,6 +1140,7 @@ function setupLive() {
   });
   hint.textContent = HINTS.shared;
   updateLatency();
+  loadDevices();
 }
 
 // ------------------------------------------------------------ treino

@@ -362,6 +362,50 @@ def di_clip(di: Optional[str] = None, seconds: float = 15.0):
     return Response(_wav_bytes(x / peak * 0.89), media_type="audio/wav")
 
 
+def _audio_devices() -> dict:
+    empty = {
+        "available": False,
+        "inputs": [],
+        "outputs": [],
+        "modes": {"shared": False, "exclusive": False, "asio": False},
+    }
+    try:
+        import sounddevice as sd
+
+        hosts = sd.query_hostapis()
+        devices = sd.query_devices()
+    except Exception:
+        return empty
+
+    def has(host: dict, word: str) -> bool:
+        return word in str(host.get("name", "")).lower()
+
+    wasapi = any(has(h, "wasapi") for h in hosts)
+    asio = any(has(h, "asio") for h in hosts)
+    if wasapi or asio:
+        wanted = [i for i, h in enumerate(hosts) if has(h, "wasapi") or has(h, "asio")]
+        devices = [d for d in devices if d.get("hostapi") in wanted]
+
+    inputs, outputs = [], []
+    for d in devices:
+        name = d.get("name")
+        if d.get("max_input_channels", 0) > 0 and name not in inputs:
+            inputs.append(name)
+        if d.get("max_output_channels", 0) > 0 and name not in outputs:
+            outputs.append(name)
+    return {
+        "available": True,
+        "inputs": inputs,
+        "outputs": outputs,
+        "modes": {"shared": wasapi, "exclusive": wasapi, "asio": asio},
+    }
+
+
+@app.get("/api/audio-devices")
+def audio_devices():
+    return _audio_devices()
+
+
 # --------------------------------------------------------------- sinal v3
 
 _v3_lock = threading.Lock()
